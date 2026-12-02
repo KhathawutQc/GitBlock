@@ -1,0 +1,868 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Block Data - Local App</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font: 14px/1.5 "Segoe UI", Tahoma, sans-serif;
+      color: #183247;
+      background: #f3f6fa;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    header {
+      background: linear-gradient(120deg, #12395b, #1769a8);
+      color: white;
+      padding: 22px max(16px, 4vw);
+    }
+    header h1 { margin: 0; font-size: clamp(22px, 3vw, 32px); }
+    header p { margin: 5px 0 0; opacity: .9; }
+    main { max-width: 1500px; margin: auto; padding: 18px; }
+    .notice, .status, .panel {
+      background: white;
+      border: 1px solid #dce5ec;
+      border-radius: 12px;
+      margin-bottom: 14px;
+      padding: 14px;
+    }
+    .notice { background: #fff8e7; border-color: #ead8a8; color: #72520b; }
+    .status { color: #526b7e; }
+    .toolbar, .tabs, .pager, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .toolbar { justify-content: space-between; }
+    .toolbar .search { flex: 1 1 250px; }
+    .tabs { margin-bottom: 12px; }
+    button, input, textarea {
+      border: 1px solid #cbd8e2;
+      border-radius: 8px;
+      font: inherit;
+      padding: 9px 11px;
+    }
+    button { background: #1473e6; border-color: #1473e6; color: white; cursor: pointer; font-weight: 600; }
+    button:hover { background: #0e5fbe; }
+    button.secondary { background: white; color: #1473e6; }
+    button.active { background: #12395b; border-color: #12395b; }
+    button:disabled { cursor: not-allowed; opacity: .5; }
+    input, textarea { background: white; color: #183247; }
+    input[type="search"] { width: 100%; }
+    .table-wrap { border: 1px solid #e1e9ef; border-radius: 8px; overflow: auto; }
+    table { border-collapse: collapse; min-width: 900px; width: 100%; }
+    th, td { border-bottom: 1px solid #e8edf1; padding: 9px 11px; text-align: left; vertical-align: top; }
+    th { background: #edf4fa; color: #345267; position: sticky; top: 0; white-space: nowrap; }
+    tbody tr:hover { background: #f8fbfe; }
+    .pager { justify-content: space-between; margin-top: 12px; }
+    .muted { color: #687d8e; }
+    .error { background: #fff1f0; border-color: #e8b6b2; color: #8d2424; white-space: pre-wrap; }
+    .hidden { display: none !important; }
+    .modal {
+      position: fixed; inset: 0; z-index: 5; background: #10233488;
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .dialog {
+      background: white; border-radius: 12px; max-width: 760px; max-height: 92vh;
+      overflow: auto; padding: 20px; width: 100%;
+    }
+    .dialog h2 { margin: 0 0 14px; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .field { min-width: 0; }
+    .field label { display: block; font-weight: 600; margin-bottom: 5px; }
+    .field input, .field textarea { width: 100%; }
+    .field textarea { min-height: 74px; resize: vertical; }
+    .dialog-actions { border-top: 1px solid #e3eaf0; display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; padding-top: 14px; }
+    .file-label { display: inline-flex; align-items: center; }
+    .warning { color: #8d2424; }
+    @media (max-width: 650px) {
+      main { padding: 12px; }
+      .form-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Block Data</h1>
+    <p>จัดการข้อมูลจากไฟล์ Excel และ CSV ในเครื่องนี้</p>
+  </header>
+  <main>
+    <section class="notice">
+      เวอร์ชันนี้จัดการไฟล์ Excel/CSV ในเครื่อง หากต้องการใช้ฐานข้อมูล Supabase ให้เปิด
+      <a href="./Block_Data_Supabase_App.html">Block_Data_Supabase_App.html</a>
+    </section>
+    <section class="notice">
+      เชื่อมไฟล์ต้นฉบับครั้งแรกเพียงครั้งเดียว แอปจะเปิดไฟล์เดิมอัตโนมัติเมื่อเปิดครั้งต่อไป
+      การเพิ่มหรือแก้ไขจะเขียนกลับไฟล์ต้นฉบับทันที กรุณาสำรองไฟล์ก่อนเริ่มใช้งาน
+      Excel/CSV จะถูกประมวลผลในเบราว์เซอร์ และไม่มีการเชื่อมต่อ SharePoint
+    </section>
+    <section id="status" class="status" role="status">กำลังเตรียมฐานข้อมูลในเบราว์เซอร์...</section>
+    <section class="panel">
+      <div class="toolbar">
+        <div class="actions">
+          <button id="connect-button" type="button">เชื่อมต่อ / อนุญาตไฟล์ต้นฉบับ</button>
+          <button id="change-files-button" class="secondary" type="button">เลือกไฟล์ต้นฉบับใหม่</button>
+          <button id="backup-button" class="secondary" type="button">สำรองข้อมูล JSON</button>
+          <button id="restore-button" class="secondary" type="button">นำเข้าข้อมูลสำรอง</button>
+          <input id="restore-file" class="hidden" type="file" accept=".json,application/json">
+        </div>
+      </div>
+      <p class="muted">ต้องเลือก Block_Data.xlsx และ Member_Block.csv พร้อมกันในการเชื่อมต่อครั้งแรก</p>
+      <p class="muted warning">ปิดไฟล์ต้นฉบับใน Excel/โปรแกรมอื่นก่อนแก้ไขผ่านแอป เพื่อป้องกันการเขียนทับกัน</p>
+    </section>
+
+    <nav id="tabs" class="tabs" aria-label="ชุดข้อมูล"></nav>
+    <section class="panel">
+      <div class="toolbar">
+        <input id="search" class="search" type="search" placeholder="ค้นหาข้อมูล...">
+        <div class="actions">
+          <button id="add-button" type="button">เพิ่มรายการ</button>
+          <button id="export-button" class="secondary" type="button">ส่งออกไฟล์</button>
+        </div>
+      </div>
+      <div id="message" class="status hidden"></div>
+      <div id="table-wrap" class="table-wrap"></div>
+      <div class="pager">
+        <span id="range" class="muted"></span>
+        <div class="actions">
+          <button id="previous" class="secondary" type="button">ก่อนหน้า</button>
+          <button id="next" class="secondary" type="button">ถัดไป</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="modal" class="modal hidden" role="presentation">
+    <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+      <h2 id="dialog-title"></h2>
+      <form id="edit-form">
+        <div id="form-fields" class="form-grid"></div>
+        <div class="dialog-actions">
+          <button id="cancel-button" class="secondary" type="button">ยกเลิก</button>
+          <button id="save-button" type="submit">บันทึก</button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const DB_NAME = 'BlockDataLocalApp';
+      const STORE_NAME = 'appState';
+      const PAGE_SIZE = 100;
+      const LISTS = [
+        { key: 'block', title: 'Block Data', preferred: ['BlockNo', 'BlockTyp', 'PC', 'CusName', 'Machine', 'Status', 'DateIn', 'DateUse', 'Detail'] },
+        { key: 'member', title: 'Member_Block', preferred: ['E-Mail', 'User_Name', 'Section'] }
+      ];
+      const SYSTEM_COLUMNS = new Set(['Created', 'Modified', 'Created By', 'Modified By', 'Item Type', 'Path']);
+
+      let db;
+      let appState = { block: [], member: [] };
+      let sourceHandles = { block: null, member: null };
+      let sourceMeta = { block: null, member: null };
+      let connected = false;
+      let activeKey = 'block';
+      let page = 1;
+      let formIndex = null;
+      let visibleRows = [];
+
+      const byId = (id) => document.getElementById(id);
+      const currentList = () => LISTS.find((list) => list.key === activeKey);
+      const rows = () => appState[activeKey];
+
+      function setStatus(message, isError) {
+        const status = byId('status');
+        status.textContent = message;
+        status.className = isError ? 'status error' : 'status';
+      }
+
+      function openDatabase() {
+        return new Promise((resolve, reject) => {
+          if (!window.indexedDB) {
+            reject(new Error('เบราว์เซอร์นี้ไม่รองรับ IndexedDB; กรุณาเปิดด้วย Microsoft Edge หรือ Chrome รุ่นปัจจุบัน'));
+            return;
+          }
+          const request = indexedDB.open(DB_NAME, 1);
+          request.onupgradeneeded = () => {
+            if (!request.result.objectStoreNames.contains(STORE_NAME)) {
+              request.result.createObjectStore(STORE_NAME, { keyPath: 'id' });
+            }
+          };
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error || new Error('เปิดฐานข้อมูลในเบราว์เซอร์ไม่สำเร็จ'));
+        });
+      }
+
+      function readSavedState() {
+        return new Promise((resolve, reject) => {
+          const transaction = db.transaction(STORE_NAME, 'readonly');
+          const request = transaction.objectStore(STORE_NAME).get('lists');
+          request.onsuccess = () => resolve(request.result || null);
+          request.onerror = () => reject(request.error || new Error('อ่านข้อมูลที่บันทึกไว้ไม่สำเร็จ'));
+        });
+      }
+
+      function persist() {
+        return new Promise((resolve, reject) => {
+          const transaction = db.transaction(STORE_NAME, 'readwrite');
+          transaction.objectStore(STORE_NAME).put({
+            id: 'lists',
+            block: appState.block,
+            member: appState.member,
+            sourceHandles,
+            sourceMeta
+          });
+          transaction.oncomplete = () => resolve();
+          transaction.onerror = () => reject(transaction.error || new Error('บันทึกข้อมูลในเบราว์เซอร์ไม่สำเร็จ'));
+          transaction.onabort = () => reject(transaction.error || new Error('การบันทึกถูกยกเลิก'));
+        });
+      }
+
+      function uniqueHeaders(headers) {
+        const used = new Map();
+        return headers.map((header, index) => {
+          const base = String(header || '').trim() || `Column${index + 1}`;
+          const count = (used.get(base) || 0) + 1;
+          used.set(base, count);
+          return count === 1 ? base : `${base}_${count}`;
+        });
+      }
+
+      function parseCsv(text) {
+        const records = [];
+        let row = [];
+        let value = '';
+        let quoted = false;
+        for (let i = 0; i < text.length; i++) {
+          const char = text[i];
+          if (char === '"') {
+            if (quoted && text[i + 1] === '"') {
+              value += '"';
+              i++;
+            } else {
+              quoted = !quoted;
+            }
+          } else if (char === ',' && !quoted) {
+            row.push(value);
+            value = '';
+          } else if ((char === '\n' || char === '\r') && !quoted) {
+            if (char === '\r' && text[i + 1] === '\n') i++;
+            row.push(value);
+            if (row.some((cell) => cell !== '')) records.push(row);
+            row = [];
+            value = '';
+          } else {
+            value += char;
+          }
+        }
+        row.push(value);
+        if (row.some((cell) => cell !== '')) records.push(row);
+        if (!records.length) return { items: [], sourceHeaders: [], keys: [] };
+
+        const sourceHeaders = records.shift().map((cell) => cell.replace(/^\uFEFF/, ''));
+        const keys = uniqueHeaders(sourceHeaders);
+        const items = records.map((record) => {
+          const item = {};
+          keys.forEach((key, index) => { item[key] = record[index] || ''; });
+          return item;
+        });
+        return { items, sourceHeaders, keys };
+      }
+
+      async function parseSpreadsheet(file, listKey) {
+        if (file.name.toLowerCase().endsWith('.csv')) {
+          return parseCsv(await file.text());
+        }
+        if (!window.XLSX) {
+          throw new Error('อ่าน Excel ไม่ได้เพราะโหลดตัวอ่านไฟล์ไม่สำเร็จ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่ หรือบันทึกชีตเป็น CSV');
+        }
+        const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+        const sheetName = workbook.SheetNames.find((name) => {
+          const normalized = name.toLowerCase().replace(/[\s_-]/g, '');
+          return listKey === 'block' ? normalized.includes('blockdata') : normalized.includes('memberblock');
+        }) || workbook.SheetNames[0];
+        const sheet = workbook.Sheets[sheetName];
+        if (!sheet) throw new Error('ไม่พบชีตข้อมูลในไฟล์ที่เลือก');
+        const range = XLSX.utils.decode_range(sheet['!ref'] || 'A1');
+        const matrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: true, blankrows: true });
+        const headerIndex = matrix.findIndex((row) => row.some((cell) => String(cell).trim() !== ''));
+        if (headerIndex < 0) throw new Error('ไม่พบแถวหัวตารางในไฟล์ Excel');
+        const sourceHeaders = matrix[headerIndex].map((cell) => String(cell || '').trim());
+        const keys = uniqueHeaders(sourceHeaders);
+        const columnTypes = {};
+        keys.forEach((key, index) => {
+          const cellAddress = XLSX.utils.encode_cell({
+            r: range.s.r + headerIndex + 1,
+            c: range.s.c + index
+          });
+          columnTypes[key] = sheet[cellAddress] ? sheet[cellAddress].t : '';
+        });
+        const items = matrix.slice(headerIndex + 1)
+          .filter((row) => row.some((cell) => cell !== ''))
+          .map((row) => {
+            const item = {};
+            keys.forEach((key, index) => {
+              const value = row[index] === undefined ? '' : row[index];
+              if (value instanceof Date) {
+                item[key] = value.toISOString();
+              } else if (/^date/i.test(key) && typeof value === 'number') {
+                const parts = XLSX.SSF.parse_date_code(value);
+                item[key] = parts
+                  ? new Date(Date.UTC(parts.y, parts.m - 1, parts.d, parts.H, parts.M, parts.S)).toISOString()
+                  : value;
+              } else {
+                item[key] = value;
+              }
+            });
+            return item;
+          });
+        return {
+          items,
+          sourceHeaders,
+          keys,
+          columnTypes,
+          sheetName,
+          headerRow: range.s.r + headerIndex,
+          startColumn: range.s.c
+        };
+      }
+
+      function stringifyCsv(items, headers, keys) {
+        const quote = (value) => {
+          const text = value === null || value === undefined ? '' : String(value);
+          return `"${text.replace(/"/g, '""')}"`;
+        };
+        return '\uFEFF' + [headers, ...items.map((item) => keys.map((key) => item[key]))]
+          .map((record) => record.map(quote).join(',')).join('\r\n');
+      }
+
+      function downloadBlob(blob, filename) {
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      }
+
+      async function chooseSourceHandles() {
+        if (!window.showOpenFilePicker) {
+          throw new Error('ต้องใช้ Microsoft Edge หรือ Chrome รุ่นปัจจุบันเพื่อให้แอปเขียนกลับไฟล์ต้นฉบับได้');
+        }
+        const handles = await window.showOpenFilePicker({
+          multiple: true,
+          types: [{
+            description: 'Block_Data.xlsx และ Member_Block.csv',
+            accept: {
+              'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'],
+              'text/csv': ['.csv']
+            }
+          }]
+        });
+        const selected = { block: null, member: null };
+        handles.forEach((handle) => {
+          const name = handle.name.toLowerCase();
+          if (name.endsWith('.xlsx')) selected.block = handle;
+          if (name.endsWith('.csv')) selected.member = handle;
+        });
+        if (!selected.block || !selected.member) {
+          throw new Error('กรุณาเลือกไฟล์ .xlsx และ .csv ให้ครบทั้งสองไฟล์');
+        }
+        return selected;
+      }
+
+      async function requestWritePermission(handle) {
+        const permission = await handle.requestPermission({ mode: 'readwrite' });
+        if (permission !== 'granted') {
+          throw new Error(`ไม่ได้รับอนุญาตให้อ่าน/เขียนไฟล์ ${handle.name}`);
+        }
+      }
+
+      async function readSourceFiles(handles) {
+        const blockFile = await handles.block.getFile();
+        const memberFile = await handles.member.getFile();
+        const block = await parseSpreadsheet(blockFile, 'block');
+        const member = await parseSpreadsheet(memberFile, 'member');
+        if (!block.items.length || !member.items.length) {
+          throw new Error('ไม่พบข้อมูลในไฟล์ต้นฉบับอย่างน้อยหนึ่งไฟล์');
+        }
+        const blockHeaders = block.keys.map(normalize);
+        const memberHeaders = member.keys.map(normalize);
+        if (!blockHeaders.includes('id') || !blockHeaders.some((header) => header.includes('blockno'))) {
+          throw new Error('ไฟล์ .xlsx ที่เลือกไม่พบหัวตารางของ Block Data');
+        }
+        if (!memberHeaders.some((header) => header.includes('email')) ||
+            !memberHeaders.some((header) => header.includes('username'))) {
+          throw new Error('ไฟล์ .csv ที่เลือกไม่พบหัวตารางของ Member_Block');
+        }
+        return {
+          data: { block: block.items, member: member.items },
+          meta: {
+            block: {
+              sourceHeaders: block.sourceHeaders,
+              keys: block.keys,
+              columnTypes: block.columnTypes,
+              sheetName: block.sheetName,
+              headerRow: block.headerRow,
+              startColumn: block.startColumn,
+              lastModified: blockFile.lastModified
+            },
+            member: {
+              sourceHeaders: member.sourceHeaders,
+              keys: member.keys,
+              lastModified: memberFile.lastModified
+            }
+          }
+        };
+      }
+
+      async function connectSourceFiles(chooseNewFiles) {
+        try {
+          if ((appState.block.length || appState.member.length) &&
+              !window.confirm('เชื่อมต่อไฟล์ต้นฉบับและโหลดข้อมูลจากไฟล์แทนข้อมูลปัจจุบันในแอปหรือไม่?')) {
+            return;
+          }
+          const handles = !chooseNewFiles && sourceHandles.block && sourceHandles.member
+            ? sourceHandles
+            : await chooseSourceHandles();
+          await requestWritePermission(handles.block);
+          await requestWritePermission(handles.member);
+          const result = await readSourceFiles(handles);
+          const previousHandles = sourceHandles;
+          const previousMeta = sourceMeta;
+          const previousState = appState;
+          sourceHandles = handles;
+          sourceMeta = result.meta;
+          appState = result.data;
+          try {
+            await persist();
+          } catch (error) {
+            sourceHandles = previousHandles;
+            sourceMeta = previousMeta;
+            appState = previousState;
+            throw error;
+          }
+          connected = true;
+          render();
+          setStatus('เชื่อมต่อไฟล์ต้นฉบับแล้ว การเปลี่ยนแปลงจะบันทึกลงไฟล์ทันที');
+        } catch (error) {
+          connected = false;
+          render();
+          setStatus(`เชื่อมต่อไฟล์ไม่สำเร็จ: ${error.message || error}`, true);
+        }
+      }
+
+      async function writeToHandle(handle, contents) {
+        const permission = await handle.queryPermission({ mode: 'readwrite' });
+        if (permission !== 'granted') {
+          connected = false;
+          throw new Error('สิทธิ์เขียนไฟล์หมดอายุแล้ว กรุณากด “เชื่อมต่อ / อนุญาตไฟล์ต้นฉบับ” ก่อนบันทึก');
+        }
+        const writable = await handle.createWritable();
+        await writable.write(contents);
+        await writable.close();
+      }
+
+      async function writeSourceFile(listKey) {
+        if (!connected || !sourceHandles[listKey] || !sourceMeta[listKey]) {
+          throw new Error('ยังไม่ได้เชื่อมต่อไฟล์ต้นฉบับ กรุณากดปุ่มเชื่อมต่อก่อน');
+        }
+        const handle = sourceHandles[listKey];
+        const meta = sourceMeta[listKey];
+        const currentFile = await handle.getFile();
+        if (meta.lastModified && currentFile.lastModified !== meta.lastModified) {
+          connected = false;
+          throw new Error(`ไฟล์ ${handle.name} ถูกแก้ไขจากโปรแกรมอื่น กรุณาเชื่อมต่อใหม่เพื่อโหลดข้อมูลล่าสุดก่อนบันทึก`);
+        }
+        if (listKey === 'member') {
+          const csv = stringifyCsv(appState.member, meta.sourceHeaders, meta.keys);
+          await writeToHandle(handle, csv);
+          meta.lastModified = (await handle.getFile()).lastModified;
+          return;
+        }
+        if (!window.XLSX) {
+          throw new Error('ไม่สามารถบันทึก Excel ได้ เพราะไลบรารีอ่าน/เขียน Excel โหลดไม่สำเร็จ');
+        }
+        const workbook = XLSX.read(await currentFile.arrayBuffer(), { type: 'array', cellStyles: true, cellDates: true });
+        const worksheet = workbook.Sheets[meta.sheetName];
+        if (!worksheet) throw new Error(`ไม่พบชีต ${meta.sheetName} ในไฟล์ต้นฉบับ`);
+        const typedRows = appState.block.map((item) => {
+          const row = {};
+          meta.keys.forEach((key) => {
+            const value = item[key];
+            const type = meta.columnTypes && meta.columnTypes[key];
+            if (value === '' || value === null || value === undefined) {
+              row[key] = '';
+            } else if (/^date/i.test(key) || type === 'd') {
+              const date = value instanceof Date ? value : new Date(String(value));
+              if (Number.isNaN(date.getTime())) throw new Error(`ฟิลด์ ${key} ต้องเป็นวันที่ที่ถูกต้อง`);
+              row[key] = date;
+            } else if (type === 'n') {
+              const number = Number(value);
+              if (!Number.isFinite(number)) throw new Error(`ฟิลด์ ${key} ต้องเป็นตัวเลข`);
+              row[key] = number;
+            } else if (type === 'b') {
+              row[key] = value === true || String(value).toLowerCase() === 'true';
+            } else {
+              row[key] = value;
+            }
+          });
+          return row;
+        });
+        XLSX.utils.sheet_add_json(worksheet, typedRows, {
+          header: meta.keys,
+          skipHeader: true,
+          origin: { r: meta.headerRow + 1, c: meta.startColumn }
+        });
+        const output = XLSX.write(workbook, { bookType: 'xlsx', type: 'array', cellStyles: true });
+        await writeToHandle(handle, output);
+        meta.lastModified = (await handle.getFile()).lastModified;
+      }
+
+      async function autoReconnect() {
+        if (!sourceHandles.block || !sourceHandles.member) return;
+        try {
+          const permissions = await Promise.all([
+            sourceHandles.block.queryPermission({ mode: 'readwrite' }),
+            sourceHandles.member.queryPermission({ mode: 'readwrite' })
+          ]);
+          if (permissions.some((permission) => permission !== 'granted')) {
+            setStatus('พบไฟล์ที่เชื่อมไว้แล้ว กรุณากด “เชื่อมต่อ / อนุญาตไฟล์ต้นฉบับ” เพื่ออนุญาตการเข้าถึง');
+            return;
+          }
+          const result = await readSourceFiles(sourceHandles);
+          appState = result.data;
+          sourceMeta = result.meta;
+          connected = true;
+          await persist();
+          render();
+          setStatus('เชื่อมต่อไฟล์ต้นฉบับอัตโนมัติแล้ว');
+        } catch (error) {
+          connected = false;
+          setStatus(`เชื่อมต่อไฟล์อัตโนมัติไม่สำเร็จ: ${error.message || error}`, true);
+        }
+      }
+
+      function normalize(value) {
+        return String(value === null || value === undefined ? '' : value)
+          .toLocaleLowerCase().replace(/[\s_\-().]/g, '');
+      }
+
+      function display(value) {
+        if (value === null || value === undefined || value === '') return '—';
+        if (typeof value === 'object') return JSON.stringify(value);
+        return String(value);
+      }
+
+      function columnNames(items) {
+        if (!items.length) return [];
+        const available = Object.keys(items[0]);
+        const picked = [];
+        for (const preferred of currentList().preferred) {
+          const match = available.find((column) =>
+            !picked.includes(column) && normalize(column).includes(normalize(preferred))
+          );
+          if (match) picked.push(match);
+        }
+        for (const column of available) {
+          if (picked.length >= 9) break;
+          if (!picked.includes(column)) picked.push(column);
+        }
+        return picked;
+      }
+
+      function renderTabs() {
+        const nav = byId('tabs');
+        nav.replaceChildren();
+        LISTS.forEach((list) => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = `${list.title} (${appState[list.key].length.toLocaleString('th-TH')})`;
+          button.className = list.key === activeKey ? 'active' : 'secondary';
+          button.addEventListener('click', () => {
+            activeKey = list.key;
+            page = 1;
+            byId('search').value = '';
+            render();
+          });
+          nav.appendChild(button);
+        });
+      }
+
+      function renderTable() {
+        const listRows = rows();
+        const searchTerm = normalize(byId('search').value.trim());
+        visibleRows = listRows.map((item, index) => ({ item, index })).filter(({ item }) =>
+          !searchTerm || Object.values(item).some((value) => normalize(display(value)).includes(searchTerm))
+        );
+        const start = (page - 1) * PAGE_SIZE;
+        const pageRows = visibleRows.slice(start, start + PAGE_SIZE);
+        const columns = columnNames(listRows);
+        const table = document.createElement('table');
+        const head = document.createElement('thead');
+        const headerRow = document.createElement('tr');
+        [...columns, 'จัดการ'].forEach((label) => {
+          const th = document.createElement('th');
+          th.textContent = label;
+          headerRow.appendChild(th);
+        });
+        head.appendChild(headerRow);
+        table.appendChild(head);
+
+        const body = document.createElement('tbody');
+        pageRows.forEach(({ item, index }) => {
+          const tr = document.createElement('tr');
+          columns.forEach((column) => {
+            const td = document.createElement('td');
+            td.textContent = display(item[column]);
+            tr.appendChild(td);
+          });
+          const actionCell = document.createElement('td');
+          const editButton = document.createElement('button');
+          editButton.type = 'button';
+          editButton.className = 'secondary';
+          editButton.textContent = 'แก้ไข';
+          editButton.disabled = !connected;
+          editButton.addEventListener('click', () => openForm(index));
+          actionCell.appendChild(editButton);
+          tr.appendChild(actionCell);
+          body.appendChild(tr);
+        });
+        if (!pageRows.length) {
+          const tr = document.createElement('tr');
+          const td = document.createElement('td');
+          td.colSpan = Math.max(columns.length + 1, 1);
+          td.className = 'muted';
+          td.textContent = listRows.length ? 'ไม่พบข้อมูลที่ค้นหา' : 'ยังไม่มีข้อมูล ให้เชื่อมต่อไฟล์ต้นฉบับก่อน';
+          tr.appendChild(td);
+          body.appendChild(tr);
+        }
+        table.appendChild(body);
+        byId('table-wrap').replaceChildren(table);
+        byId('range').textContent = visibleRows.length
+          ? `แสดง ${start + 1}-${Math.min(start + PAGE_SIZE, visibleRows.length)} จาก ${visibleRows.length.toLocaleString('th-TH')} รายการ`
+          : '0 รายการ';
+        byId('previous').disabled = page <= 1;
+        byId('next').disabled = page * PAGE_SIZE >= visibleRows.length;
+        byId('add-button').disabled = !listRows.length || !connected;
+        byId('export-button').disabled = !listRows.length;
+      }
+
+      function render() {
+        renderTabs();
+        renderTable();
+      }
+
+      function editableColumns(items) {
+        if (!items.length) return [];
+        return Object.keys(items[0]).filter((column) =>
+          column !== 'ID' && column !== 'Id' && !SYSTEM_COLUMNS.has(column)
+        );
+      }
+
+      function openForm(index) {
+        formIndex = Number.isInteger(index) ? index : null;
+        const existing = formIndex === null ? {} : rows()[formIndex];
+        const fields = editableColumns(rows());
+        if (!fields.length && formIndex === null) {
+          showMessage('ยังไม่มีโครงสร้างคอลัมน์ กรุณานำเข้าไฟล์ก่อนเพิ่มรายการ', true);
+          return;
+        }
+        byId('dialog-title').textContent = formIndex === null
+          ? `เพิ่มรายการ: ${currentList().title}`
+          : `แก้ไขรายการ ${existing.ID || existing.Id || ''}`;
+        const container = byId('form-fields');
+        container.replaceChildren();
+        fields.forEach((column) => {
+          const wrapper = document.createElement('div');
+          wrapper.className = 'field';
+          const label = document.createElement('label');
+          label.textContent = column;
+          label.htmlFor = `field-${column}`;
+          const input = column.length > 35 || /detail|comment|remark|note/i.test(column)
+            ? document.createElement('textarea')
+            : document.createElement('input');
+          input.id = `field-${column}`;
+          input.value = existing[column] === null || existing[column] === undefined ? '' : String(existing[column]);
+          input.dataset.column = column;
+          wrapper.append(label, input);
+          container.appendChild(wrapper);
+        });
+        byId('modal').classList.remove('hidden');
+        const firstInput = container.querySelector('input, textarea');
+        if (firstInput) firstInput.focus();
+      }
+
+      function closeForm() {
+        byId('modal').classList.add('hidden');
+        byId('edit-form').reset();
+        formIndex = null;
+      }
+
+      function showMessage(message, isError) {
+        const box = byId('message');
+        box.textContent = message;
+        box.className = isError ? 'status error' : 'status';
+        box.classList.remove('hidden');
+      }
+
+      async function saveForm(event) {
+        event.preventDefault();
+        const inputs = byId('form-fields').querySelectorAll('[data-column]');
+        const item = {};
+        inputs.forEach((input) => { item[input.dataset.column] = input.value; });
+        const previousRows = rows();
+        if (formIndex === null) {
+          const ids = rows().map((record) => Number(record.ID || record.Id || 0)).filter(Number.isFinite);
+          if (Object.prototype.hasOwnProperty.call(rows()[0] || {}, 'ID')) item.ID = String(Math.max(0, ...ids) + 1);
+          else if (Object.prototype.hasOwnProperty.call(rows()[0] || {}, 'Id')) item.Id = String(Math.max(0, ...ids) + 1);
+          appState[activeKey] = [item, ...rows()];
+        } else {
+          const previous = rows()[formIndex];
+          item.ID = previous.ID;
+          item.Id = previous.Id;
+          appState[activeKey] = rows().map((record, index) =>
+            index === formIndex ? { ...record, ...item } : record
+          );
+        }
+        let sourceSaved = false;
+        try {
+          await writeSourceFile(activeKey);
+          sourceSaved = true;
+          await persist();
+          closeForm();
+          byId('message').classList.add('hidden');
+          render();
+          setStatus('บันทึกข้อมูลลงไฟล์ต้นฉบับแล้ว');
+        } catch (error) {
+          if (!sourceSaved) appState[activeKey] = previousRows;
+          render();
+          showMessage(
+            sourceSaved
+              ? `เขียนไฟล์ต้นฉบับแล้ว แต่บันทึกข้อมูลในเบราว์เซอร์ไม่สำเร็จ: ${error.message || error}`
+              : `บันทึกไม่สำเร็จ: ${error.message || error}`,
+            true
+          );
+        }
+      }
+
+      function exportCurrent() {
+        const data = rows();
+        const baseName = activeKey === 'block' ? 'Block_Data_Local' : 'Member_Block_Local';
+        if (activeKey === 'block' && window.XLSX) {
+          const sheet = XLSX.utils.json_to_sheet(data);
+          const workbook = XLSX.utils.book_new();
+          XLSX.utils.book_append_sheet(workbook, sheet, 'Block_Data');
+          XLSX.writeFile(workbook, `${baseName}.xlsx`);
+        } else {
+          const meta = sourceMeta[activeKey];
+          const headers = meta ? meta.sourceHeaders : Object.keys(data[0] || {});
+          const keys = meta ? meta.keys : headers;
+          downloadBlob(
+            new Blob([stringifyCsv(data, headers, keys)], { type: 'text/csv;charset=utf-8' }),
+            `${baseName}.csv`
+          );
+          if (activeKey === 'block' && !window.XLSX) {
+            showMessage('ส่งออกเป็น CSV เพราะตัวสร้างไฟล์ Excel ยังโหลดไม่สำเร็จ', false);
+          }
+        }
+      }
+
+      function exportBackup() {
+        const backup = {
+          exportedAt: new Date().toISOString(),
+          block: appState.block,
+          member: appState.member,
+          sourceMeta
+        };
+        downloadBlob(
+          new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json;charset=utf-8' }),
+          'Block_Data_Local_Backup.json'
+        );
+      }
+
+      async function restoreBackup(file) {
+        if (!file) return;
+        const previousState = appState;
+        const previousMeta = sourceMeta;
+        let filesWritten = 0;
+        try {
+          const backup = JSON.parse(await file.text());
+          if (!Array.isArray(backup.block) || !Array.isArray(backup.member)) {
+            throw new Error('รูปแบบไฟล์สำรองไม่ถูกต้อง');
+          }
+          if (!connected) throw new Error('กรุณาเชื่อมต่อไฟล์ต้นฉบับก่อนกู้คืนข้อมูล');
+          if (!window.confirm('แทนที่ข้อมูลทั้งสองชุดในแอปด้วยไฟล์สำรองนี้หรือไม่?')) return;
+          appState = { block: backup.block, member: backup.member };
+          if (backup.sourceMeta) sourceMeta = backup.sourceMeta;
+          await writeSourceFile('block');
+          filesWritten++;
+          await writeSourceFile('member');
+          filesWritten++;
+          await persist();
+          render();
+          setStatus('กู้คืนและเขียนข้อมูลลงไฟล์ต้นฉบับทั้งสองไฟล์แล้ว');
+        } catch (error) {
+          if (filesWritten === 0) {
+            appState = previousState;
+            sourceMeta = previousMeta;
+          }
+          render();
+          showMessage(
+            filesWritten
+              ? `กู้คืนได้บางส่วนหรือเขียนไฟล์แล้ว แต่ขั้นตอนที่เหลือล้มเหลว (${filesWritten}/2 ไฟล์): ${error.message || error}`
+              : `กู้คืนไม่สำเร็จ: ${error.message || error}`,
+            true
+          );
+        }
+      }
+
+      byId('connect-button').addEventListener('click', () => { void connectSourceFiles(); });
+      byId('change-files-button').addEventListener('click', () => { void connectSourceFiles(true); });
+      byId('search').addEventListener('input', () => { page = 1; renderTable(); });
+      byId('add-button').addEventListener('click', () => openForm(null));
+      byId('export-button').addEventListener('click', exportCurrent);
+      byId('backup-button').addEventListener('click', exportBackup);
+      byId('restore-button').addEventListener('click', () => byId('restore-file').click());
+      byId('restore-file').addEventListener('change', (event) => {
+        void restoreBackup(event.currentTarget.files[0]);
+        event.currentTarget.value = '';
+      });
+      byId('previous').addEventListener('click', () => { page = Math.max(1, page - 1); renderTable(); });
+      byId('next').addEventListener('click', () => { page++; renderTable(); });
+      byId('cancel-button').addEventListener('click', closeForm);
+      byId('edit-form').addEventListener('submit', (event) => { void saveForm(event); });
+      byId('modal').addEventListener('click', (event) => {
+        if (event.target === byId('modal')) closeForm();
+      });
+
+      (async function initialize() {
+        try {
+          db = await openDatabase();
+          const saved = await readSavedState();
+          if (saved) {
+            appState = { block: saved.block || [], member: saved.member || [] };
+            sourceHandles = saved.sourceHandles || { block: null, member: null };
+            sourceMeta = saved.sourceMeta || { block: null, member: null };
+            setStatus('โหลดข้อมูลที่บันทึกไว้ในเบราว์เซอร์แล้ว');
+          } else {
+            setStatus('พร้อมใช้งาน: กดเชื่อมต่อไฟล์ต้นฉบับเพื่อเริ่มต้น');
+          }
+          render();
+          if (sourceHandles.block && sourceHandles.member) {
+            await autoReconnect();
+          } else if (appState.block.length || appState.member.length) {
+            setStatus('พบข้อมูลเดิม แต่ยังไม่ได้เชื่อมไฟล์ต้นฉบับ กรุณากดปุ่มเชื่อมต่อ');
+          }
+        } catch (error) {
+          setStatus(`เริ่มต้นแอปไม่สำเร็จ: ${error.message || error}`, true);
+          byId('add-button').disabled = true;
+          byId('export-button').disabled = true;
+        }
+      })();
+    })();
+  </script>
+</body>
+</html>
